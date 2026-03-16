@@ -11,6 +11,7 @@ from langgraph.types import Command
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
+from app.agent_registry import is_enabled, record_safeguard_failure, AgentDisabledError
 from app.logging_config import (
     LOG_TOKEN_USAGE_KEY,
     LOG_TOOL_CALLS_KEY,
@@ -31,15 +32,19 @@ _checkpointer = InMemorySaver()
 MAX_CODER_RETRIES = 3
 
 def _wrap_node(node_name: str, node_fn):
-    """Wrap a node to log start, end, duration, and token usage (if present)."""
+    """Wrap a node to log start, end, duration, and token usage (if present). Checks agent enabled before run."""
 
     def wrapped(state: GraphState, config=None):
+        if not is_enabled(node_name):
+            raise AgentDisabledError(node_name)
         cfg = config or {}
         thread_id = cfg.get("configurable", {}).get("thread_id", "-")
         log_node_start(node_name, thread_id)
         t0 = time.perf_counter()
         try:
             result = node_fn(state, config) if _accepts_config(node_fn) else node_fn(state)
+        except AgentDisabledError:
+            raise
         except Exception:
             log_node_end(node_name, thread_id, time.perf_counter() - t0, None)
             raise
@@ -84,6 +89,7 @@ def _route_after_evaluator(state: GraphState) -> str:
         return "end"
     retry_count = state.get("retry_count", 0)
     if retry_count >= MAX_CODER_RETRIES:
+        record_safeguard_failure("evaluator", "Max retries exceeded; Coder output did not pass evaluation.")
         return "end"  # Give up after max retries
     return "coder"
 

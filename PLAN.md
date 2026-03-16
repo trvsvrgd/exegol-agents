@@ -57,6 +57,10 @@
 **Acceptance:** Mark roadmap tasks complete in PLAN.md in same session; AGENTS.md/cursorrules require it.
 **Status:** Added PLAN.md Sync section to AGENTS.md.
 
+### E8. Agent Manager UI (list, skills, utilization, start/stop) — DONE
+**Acceptance:** Able to view agent list, agent skills, and utilization details, start and stop agents operating on my platform.
+**Status:** Manager dashboard refactored into three views (Overview, Agents, Drift). Backend: agent registry (`backend/app/agent_registry.py`) with enable/disable persisted to `backend/data/agent_registry.json`; GET /api/agents, PATCH /api/agents/:id. Graph checks enabled before each node; evaluator safeguard (max retries) records failure and auto-disables. UI: Star Wars theme retained; Agents tab shows fleet cards with Start/Stop, status (Active/Stopped/Running/Failed), skills, and utilization from drift.
+
 ### Enhancement Summary
 | E# | Enhancement              | Status     |
 |----|--------------------------|------------|
@@ -67,3 +71,4 @@
 | E5 | Service error messages   | Done       |
 | E6 | Documentation drift      | Done       |
 | E7 | PLAN.md sync process     | Done       |
+| E8 | Agent Manager UI         | Done       |

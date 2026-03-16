@@ -17,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from app.agent_registry import get_agents, set_enabled, AgentDisabledError
 from app.graph import build_and_stream_graph, stream_resume_graph
 from app.logging_config import LOG_PATH
 from app.memory.vector_store import add_to_memory, TYPE_SOP
@@ -79,6 +80,12 @@ class CoachRequest(BaseModel):
     thread_id: str | None = None  # Optional traceability
 
 
+class AgentPatchRequest(BaseModel):
+    """Request body for PATCH /api/agents/:id — start/stop an agent."""
+
+    enabled: bool
+
+
 def _apply_state_update(update: dict) -> None:
     """Apply a state update to _execution_state (caller holds _state_lock)."""
     if "messages" in update and update["messages"]:
@@ -124,6 +131,11 @@ def _run_graph_background(prompt: str, thread_id: str) -> None:
         with _state_lock:
             _execution_state["status"] = "done"
         _broadcast_state()
+    except AgentDisabledError as e:
+        with _state_lock:
+            _execution_state["status"] = "error"
+            _execution_state["error"] = str(e)
+        _broadcast_state()
     except Exception as e:
         with _state_lock:
             _execution_state["status"] = "error"
@@ -160,6 +172,11 @@ def _run_resume_background(thread_id: str, decision: str, edited_plan: str | Non
 
         with _state_lock:
             _execution_state["status"] = "done"
+        _broadcast_state()
+    except AgentDisabledError as e:
+        with _state_lock:
+            _execution_state["status"] = "error"
+            _execution_state["error"] = str(e)
         _broadcast_state()
     except Exception as e:
         with _state_lock:
@@ -506,41 +523,58 @@ def _compute_drift_metrics(entries: list[dict]) -> dict:
     }
 
 
+def _load_drift_metrics() -> dict:
+    """Load and compute drift metrics from exegol.log. Returns empty structure on error."""
+    empty = {
+        "latency_by_node": {},
+        "token_usage_by_node": {},
+        "redundant_tool_usage": {"avg_tool_calls_per_coder_run": 0, "max_tool_calls_in_run": 0, "coder_runs_with_tool_data": 0},
+        "reasoning_coherence": {"evaluator_pass_rate_pct": 0, "sessions_with_retries": 0, "total_sessions": 0},
+        "entries_analyzed": 0,
+    }
+    try:
+        with open(LOG_PATH, encoding="utf-8") as f:
+            lines = list(f)
+    except FileNotFoundError:
+        return {**empty, "error": "exegol.log not found"}
+    except OSError as e:
+        return {**empty, "error": str(e)}
+    entries = []
+    for line in lines[-10000:]:
+        parsed = _parse_log_line(line)
+        if parsed:
+            entries.append(parsed)
+    return _compute_drift_metrics(entries)
+
+
 @app.get("/api/drift")
 async def get_drift():
     """
     Return aggregated drift metrics for the Manager Dashboard.
     Parses exegol.log to compute latency trends, token usage, redundant tool usage, and reasoning coherence.
     """
+    return await asyncio.to_thread(_load_drift_metrics)
+
+
+@app.get("/api/agents")
+async def list_agents():
+    """
+    Return list of agents (graph nodes) with enabled state, status, and utilization from drift.
+    Used by the Manager Dashboard Agents tab.
+    """
+    drift_data = await asyncio.to_thread(_load_drift_metrics)
+    return get_agents(drift_data)
+
+
+@app.patch("/api/agents/{agent_id}")
+async def patch_agent(agent_id: str, body: AgentPatchRequest):
+    """Enable or disable an agent. Disabled agents raise when the graph would run them."""
     try:
-        with open(LOG_PATH, encoding="utf-8") as f:
-            lines = list(f)
-    except FileNotFoundError:
-        return {
-            "latency_by_node": {},
-            "token_usage_by_node": {},
-            "redundant_tool_usage": {"avg_tool_calls_per_coder_run": 0, "max_tool_calls_in_run": 0, "coder_runs_with_tool_data": 0},
-            "reasoning_coherence": {"evaluator_pass_rate_pct": 0, "sessions_with_retries": 0, "total_sessions": 0},
-            "entries_analyzed": 0,
-            "error": "exegol.log not found",
-        }
-    except OSError as e:
-        return {
-            "latency_by_node": {},
-            "token_usage_by_node": {},
-            "redundant_tool_usage": {"avg_tool_calls_per_coder_run": 0, "max_tool_calls_in_run": 0, "coder_runs_with_tool_data": 0},
-            "reasoning_coherence": {"evaluator_pass_rate_pct": 0, "sessions_with_retries": 0, "total_sessions": 0},
-            "entries_analyzed": 0,
-            "error": str(e),
-        }
-
-    entries = []
-    for line in lines[-10000:]:
-        parsed = _parse_log_line(line)
-        if parsed:
-            entries.append(parsed)
-
-    return _compute_drift_metrics(entries)
+        await asyncio.to_thread(set_enabled, agent_id, body.enabled)
+    except ValueError as e:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail=str(e))
+    return {"id": agent_id, "enabled": body.enabled}
 
 
 @app.post("/api/run")
