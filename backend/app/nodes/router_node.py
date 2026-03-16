@@ -88,8 +88,6 @@ def router_node(state: GraphState, config: RunnableConfig | None = None) -> dict
     if WORKSPACE_PLAN_PATH.exists():
         plan_content = WORKSPACE_PLAN_PATH.read_text(encoding="utf-8")
 
-    memory_context = retrieve_relevant(user_text, k=5)
-
     system = """You are a task router for a coding agent platform. Assess the user's intent and produce a routing decision.
 
 Routing intents:
@@ -108,6 +106,12 @@ When relevant, consider past architectural decisions and SOPs from memory to inf
         if isinstance(user_msg, dict)
         else getattr(user_msg, "content", str(user_msg))
     )
+
+    try:
+        memory_context = retrieve_relevant(user_text, k=5)
+    except Exception:
+        # Routing should remain available even if vector memory is unavailable.
+        memory_context = ""
 
     memory_section = ""
     if memory_context:
