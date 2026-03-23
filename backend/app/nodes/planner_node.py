@@ -43,12 +43,12 @@ def _load_planner_config() -> dict:
         return {"model": "qwen2.5-coder", "base_url": "http://localhost:11434"}
 
 
-def planner_node(state: GraphState, config: RunnableConfig | None = None) -> dict:
+def planner_node(state: GraphState, _config: RunnableConfig | None = None) -> dict:
     """Reads user message and plan.md, outputs a structured task for the coder via local Ollama."""
-    config = _load_planner_config()
+    planner_config = _load_planner_config()
     llm = ChatOllama(
-        model=config["model"],
-        base_url=config["base_url"],
+        model=planner_config["model"],
+        base_url=planner_config["base_url"],
         format="json",
     )
 
