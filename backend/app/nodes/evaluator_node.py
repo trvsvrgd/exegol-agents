@@ -74,15 +74,15 @@ def _get_coder_context(state: GraphState) -> str:
 {tool_results}"""
 
 
-def evaluator_node(state: GraphState, config: RunnableConfig | None = None) -> dict:
+def evaluator_node(state: GraphState, _config: RunnableConfig | None = None) -> dict:
     """
     Review Coder output against the original user prompt and approved plan using local Ollama.
     Returns structured evaluation with success flag and feedback string.
     """
-    config = _load_evaluator_config()
+    evaluator_config = _load_evaluator_config()
     llm = ChatOllama(
-        model=config["model"],
-        base_url=config["base_url"],
+        model=evaluator_config["model"],
+        base_url=evaluator_config["base_url"],
         format="json",
     )
 
