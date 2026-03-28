@@ -50,8 +50,26 @@ START
 - **Coverage**: Graph wiring, state transitions, API contract.
 - **Success**: `pytest tests/` passes; `/api/run` returns structured result.
 
-## Out of Scope (Current Phase)
-- Production auth, multi-tenant deployment.
+## Documentation Standards (Mandatory)
+
+- **README** is the product: must reflect current state (setup, architecture, changelog).
+- **PLAN.md** is the ledger: immutable record of completed actions and adapted future steps.
+- **USER_STORIES.md** and **PERSONAS.md**: source of truth for platform capabilities and access boundaries.
+
+## Access Control
+
+- **Current Phase**: Local dev only. No production auth or multi-tenant deployment.
+- **Least Privilege**: Env-driven secrets via `.env`; no hardcoded keys.
+- **Out of Scope**: Production auth, multi-tenant deployment.
+
+## PR & Release
+
+- **Video Demo Requirement**: Every PR must include a video demonstration proving changed/added capabilities. Human reviewers validate via video before approval.
+- **Accessible Location**: Videos viewable inline in GitHub PR (10MB limit free; 100MB paid) or linked from workflow artifact / Cloudflare R2.
+- **Branch Policy**: All changes flow through PR. No direct commit to `main` without approved PR with viewable demo.
 
 ## SOC 2 Exception Log
-- *None*
+
+| Exception ID | Date | Reason | Mitigation |
+|--------------|------|--------|------------|
+| *None* | | | |

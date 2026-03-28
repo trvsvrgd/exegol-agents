@@ -75,3 +75,13 @@ START → Router (assess intent)
 - **Sandbox**: `config/sandbox.json`; build image with `.\build_sandbox.ps1`
 
 See [AGENTS.md](AGENTS.md) for service commands and [LOCAL_SETUP.md](LOCAL_SETUP.md) for full setup details.
+
+## Documentation
+
+| Artifact | Purpose |
+|----------|---------|
+| [PLAN.md](PLAN.md) | Internal platform roadmap; task ledger and verification evidence |
+| [USER_STORIES.md](USER_STORIES.md) | Capability list (first-person); source of truth for what the platform CAN DO |
+| [PERSONAS.md](PERSONAS.md) | Developer, Agent Manager, Reviewer roles; maps to USER_STORIES |
+| [TECH_SPEC.md](TECH_SPEC.md) | Architecture, flow, security, PR & release, SOC 2 exception log |
+| [TIER_STRUCTURE.md](TIER_STRUCTURE.md) | Tier 1 (Exegol dev) vs Tier 2 (managed repos); artifact mapping |

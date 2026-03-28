@@ -3,6 +3,23 @@
 ## PLAN.md Sync
 When implementing any task that maps to a PLAN.md checklist item, **mark it complete in PLAN.md in the same session**. Update PLAN.md before new features and after completing roadmap tasks.
 
+## Document-First Workflow (Capability Sync Protocol)
+
+Execute every change in this order:
+
+1. **Implement & Test** — Write code and tests.
+2. **Sandbox QA Verification** — Prove the code satisfies the target in `USER_STORIES.md`.
+3. **Artifact Sync** — Update `PLAN.md`, `USER_STORIES.md`, `PERSONAS.md`, and `README.md`.
+4. **Commit** — Provide the summary and `git commit` command only after all artifacts are synced.
+
+**Zero Drift Policy:** Do not generate a `git commit` command until `PLAN.md`, `USER_STORIES.md`, `PERSONAS.md`, and `README.md` are current. Before committing, verify the capability is documented as a first-person story in `USER_STORIES.md` and the actor has a definition in `PERSONAS.md`.
+
+## PR Review Protocol (Video Demo Gate)
+
+- **Video Demo Required**: Every PR must include a video demonstration proving the capabilities changed or added. The video is the primary validation artifact for human review.
+- **No Merge to main Without Approved PR**: Do not commit directly to main. All changes flow through a PR with a viewable demo and human approval.
+- **No Approval Until Viewable**: Reviewers must not approve a PR until the demo video is viewable (inline in GitHub PR, or via accessible link).
+
 ## Cursor Cloud specific instructions
 
 ### Services overview
