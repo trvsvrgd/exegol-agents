@@ -201,8 +201,6 @@ def _check_docker() -> tuple[bool, str]:
     except Exception as e:
         return False, str(e)
     # Check if sandbox image exists
-    import json
-    from pathlib import Path
     config_path = Path(__file__).resolve().parent.parent.parent / "config" / "sandbox.json"
     image = "exegol-sandbox-mcp:latest"
     if config_path.exists():
@@ -403,7 +401,6 @@ def _compute_drift_metrics(entries: list[dict]) -> dict:
     Tracks: latency by node, token usage trends, redundant tool usage, reasoning coherence.
     """
     from collections import defaultdict
-    from datetime import datetime
 
     # Group end events by thread (sessions)
     sessions: dict[str, list[dict]] = defaultdict(list)
@@ -420,9 +417,7 @@ def _compute_drift_metrics(entries: list[dict]) -> dict:
     token_by_node: dict[str, list[int]] = defaultdict(list)
     tool_calls_per_coder: list[int] = []
 
-    for tid, evts in sessions.items():
-        coder_count = 0
-        evaluator_count = 0
+    for evts in sessions.values():
         for e in evts:
             node = e.get("node", "")
             dur = e.get("duration_sec")
@@ -436,14 +431,8 @@ def _compute_drift_metrics(entries: list[dict]) -> dict:
                 token_by_node[node].append(total_tok)
             tc = e.get("tool_calls")
             if node == "coder":
-                coder_count += 1
                 if tc is not None:
                     tool_calls_per_coder.append(tc)
-            elif node == "evaluator":
-                evaluator_count += 1
-
-        # Sessions with >1 coder run had evaluator retries (reasoning coherence proxy)
-        # Redundant tool usage: high tool calls per coder run
 
     # Compute stats
     def _percentile(arr: list[float], p: float) -> float | None:
@@ -506,6 +495,26 @@ def _compute_drift_metrics(entries: list[dict]) -> dict:
     }
 
 
+def _empty_drift_response(error: str) -> dict:
+    """Return a consistent empty drift payload with an error message."""
+    return {
+        "latency_by_node": {},
+        "token_usage_by_node": {},
+        "redundant_tool_usage": {
+            "avg_tool_calls_per_coder_run": 0,
+            "max_tool_calls_in_run": 0,
+            "coder_runs_with_tool_data": 0,
+        },
+        "reasoning_coherence": {
+            "evaluator_pass_rate_pct": 0,
+            "sessions_with_retries": 0,
+            "total_sessions": 0,
+        },
+        "entries_analyzed": 0,
+        "error": error,
+    }
+
+
 @app.get("/api/drift")
 async def get_drift():
     """
@@ -516,23 +525,9 @@ async def get_drift():
         with open(LOG_PATH, encoding="utf-8") as f:
             lines = list(f)
     except FileNotFoundError:
-        return {
-            "latency_by_node": {},
-            "token_usage_by_node": {},
-            "redundant_tool_usage": {"avg_tool_calls_per_coder_run": 0, "max_tool_calls_in_run": 0, "coder_runs_with_tool_data": 0},
-            "reasoning_coherence": {"evaluator_pass_rate_pct": 0, "sessions_with_retries": 0, "total_sessions": 0},
-            "entries_analyzed": 0,
-            "error": "exegol.log not found",
-        }
+        return _empty_drift_response("exegol.log not found")
     except OSError as e:
-        return {
-            "latency_by_node": {},
-            "token_usage_by_node": {},
-            "redundant_tool_usage": {"avg_tool_calls_per_coder_run": 0, "max_tool_calls_in_run": 0, "coder_runs_with_tool_data": 0},
-            "reasoning_coherence": {"evaluator_pass_rate_pct": 0, "sessions_with_retries": 0, "total_sessions": 0},
-            "entries_analyzed": 0,
-            "error": str(e),
-        }
+        return _empty_drift_response(str(e))
 
     entries = []
     for line in lines[-10000:]:

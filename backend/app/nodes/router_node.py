@@ -88,7 +88,16 @@ def router_node(state: GraphState, config: RunnableConfig | None = None) -> dict
     if WORKSPACE_PLAN_PATH.exists():
         plan_content = WORKSPACE_PLAN_PATH.read_text(encoding="utf-8")
 
-    memory_context = retrieve_relevant(user_text, k=5)
+    user_msg = state["messages"][-1] if state["messages"] else {}
+    user_text = (
+        user_msg.get("content", str(user_msg))
+        if isinstance(user_msg, dict)
+        else getattr(user_msg, "content", str(user_msg))
+    )
+    try:
+        memory_context = retrieve_relevant(user_text, k=5)
+    except Exception:
+        memory_context = ""
 
     system = """You are a task router for a coding agent platform. Assess the user's intent and produce a routing decision.
 
@@ -101,13 +110,6 @@ Output ONLY valid JSON matching the schema. No markdown, no extra text.
 {format_instructions}
 
 When relevant, consider past architectural decisions and SOPs from memory to inform routing and task planning."""
-
-    user_msg = state["messages"][-1] if state["messages"] else {}
-    user_text = (
-        user_msg.get("content", str(user_msg))
-        if isinstance(user_msg, dict)
-        else getattr(user_msg, "content", str(user_msg))
-    )
 
     memory_section = ""
     if memory_context:
